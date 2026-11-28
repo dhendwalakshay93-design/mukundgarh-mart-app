@@ -1,0 +1,28 @@
+{
+  "name": "Mukundgarh Mart",
+  "short_name": "Mukundgarh Mart",
+  "description": "मुकुंदगढ़ मार्ट पर घरेलू, बेबी केयर, हाइजीन और रोज़मर्रा के सामान की त्वरित डिलीवरी।",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "dir": "ltr",
+  "lang": "hi",
+  "icons": [
+    {
+      "src": "launchericon-192x192.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "launchericon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

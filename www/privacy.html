@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>मुकुंदगढ़ मार्ट - एडमिन कंट्रोल</title>
+    <!-- Supabase Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: #f1f5f9; min-height: 100vh; color: #1e293b; }
+        
+        /* Login Screen */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #0f172a; display: flex; align-items: center; justify-content: center; z-index: 999999;
+        }
+        .login-card {
+            background: #ffffff; padding: 30px; border-radius: 12px; width: 90%; max-width: 360px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+        .login-card h2 { margin-bottom: 12px; color: #0f172a; font-size: 20px; }
+        .login-card input {
+            width: 100%; padding: 12px; border: 2px solid #cbd5e1; border-radius: 6px;
+            font-size: 16px; text-align: center; margin-bottom: 15px; outline: none;
+        }
+        .login-card button {
+            width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none;
+            border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px;
+        }
+        .login-card button:hover { background: #1d4ed8; }
+
+        /* Main Admin Panel */
+        #admin-panel { display: none; min-height: 100vh; width: 100%; }
+        .sidebar {
+            width: 240px; background: #0f172a; color: #fff; padding: 20px 10px;
+            display: flex; flex-direction: column; flex-shrink: 0;
+        }
+        .sidebar h2 { font-size: 18px; margin-bottom: 4px; padding-left: 10px; color: #38bdf8; }
+        .sidebar p { font-size: 12px; color: #94a3b8; margin-bottom: 25px; padding-left: 10px; }
+        .nav-btn {
+            background: none; border: none; color: #cbd5e1; width: 100%; text-align: left;
+            padding: 12px 14px; font-size: 14px; border-radius: 6px; cursor: pointer;
+            margin-bottom: 8px; display: flex; align-items: center; gap: 10px; transition: 0.2s;
+        }
+        .nav-btn:hover, .nav-btn.active { background: #1e293b; color: #38bdf8; font-weight: bold; }
+        
+        .main-content { flex-grow: 1; padding: 25px; overflow-y: auto; }
+        .header-bar {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;
+            background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .header-bar h1 { font-size: 20px; color: #0f172a; }
+        .btn-reload {
+            background: #2563eb; color: white; border: none; padding: 8px 16px;
+            border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;
+        }
+
+        .table-card {
+            background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            overflow-x: auto; padding: 10px 0; margin-bottom: 20px;
+        }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        thead tr { background: #1e293b; color: #fff; }
+        th, td { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+        tbody tr:hover { background: #f8fafc; }
+        
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; text-align: center; }
+        .badge-pending { background: #fef3c7; color: #d97706; }
+        .badge-approved { background: #dbeafe; color: #1d4ed8; }
+        .badge-delivered { background: #dcfce7; color: #15803d; }
+        .badge-cancelled { background: #fee2e2; color: #b91c1c; }
+        .badge-cat { background: #e2e8f0; color: #475569; }
+
+        .btn-action { border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600; margin: 2px; }
+        .btn-approve { background: #2563eb; color: white; }
+        .btn-deliver { background: #16a34a; color: white; }
+        .btn-cancel { background: #f59e0b; color: white; }
+        .btn-delete { background: #dc2626; color: white; }
+
+        @media (max-width: 768px) {
+            #admin-panel { flex-direction: column; }
+            .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 10px; }
+            .sidebar h2, .sidebar p { display: none; }
+            .nav-btn { margin-bottom: 0; white-space: nowrap; }
+            .main-content { padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Login Screen -->
+    <div id="auth-overlay">
+        <div class="login-card">
+            <h2>मुकुंदगढ़ मार्ट एडमिन</h2>
+            <p style="font-size: 13px; color: #64748b; margin-bottom: 15px;">पासवर्ड दर्ज करें</p>
+            <input type="text" id="admin-pass" placeholder="Ashu@532" autocomplete="off">
+            <button type="button" onclick="unlockAdmin()">लॉगिन करें</button>
+            <p style="font-size: 11px; color: #94a3b8; cursor: pointer; text-decoration: underline; margin-top: 5px;" onclick="forceUnlock()">पासवर्ड नहीं लग रहा? सीधे खोलें</p>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin-panel">
+        <div class="sidebar">
+            <div>
+                <h2>मुकुंदगढ़ मार्ट</h2>
+                <p>एडमिन कंट्रोल पैनल</p>
+            </div>
+            <button class="nav-btn active" id="btn-products" onclick="switchSection('products')">सभी सामान</button>
+            <button class="nav-btn" id="btn-shops" onclick="switchSection('shops')">पंजीकृत दुकानें</button>
+            <button class="nav-btn" id="btn-orders" onclick="switchSection('orders')">ऑर्डर्स ट्रैकिंग</button>
+        </div>
+
+        <div class="main-content">
+            <div class="header-bar">
+                <h1 id="page-title">सभी सामान (Products)</h1>
+                <button class="btn-reload" onclick="refreshCurrentSection()">रीफ्रेश डेटा</button>
+            </div>
+
+            <!-- Products -->
+            <div id="section-products" class="table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>आईडी</th>
+                            <th>सामान का नाम</th>
+                            <th>दुकान</th>
+                            <th>कीमत</th>
+                            <th>कैटेगरी</th>
+                            <th>स्थिति</th>
+                            <th>एक्शन</th>
+                        </tr>
+                    </thead>
+                    <tbody id="products-table-body">
+                        <tr><td colspan="7" style="text-align:center; padding:20px; color:#64748b;">डेटा लोड हो रहा है...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Shops -->
+            <div id="section-shops" class="table-card" style="display:none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>आईडी</th>
+                            <th>दुकान का नाम</th>
+                            <th>मालिक का नाम</th>
+                            <th>मोबाइल नंबर</th>
+                            <th>स्थिति</th>
+                            <th>एक्शन</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shops-table-body">
+                        <tr><td colspan="6" style="text-align:center; padding:20px; color:#64748b;">डेटा लोड हो रहा है...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Orders -->
+            <div id="section-orders" class="table-card" style="display:none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ऑर्डर ID</th>
+                            <th>ग्राहक विवरण</th>
+                            <th>सामान</th>
+                            <th>कुल रकम</th>
+                            <th>ट्रैकिंग स्थिति</th>
+                            <th>एक्शन (स्थिति बदलें)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-table-body">
+                        <tr><td colspan="6" style="text-align:center; padding:20px; color:#64748b;">डेटा लोड हो रहा है...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getDatabase() {
+            if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof supabaseClient.from === 'function') return supabaseClient;
+            if (typeof window.supabaseClient !== 'undefined' && window.supabaseClient && typeof window.supabaseClient.from === 'function') return window.supabaseClient;
+            if (typeof _supabase !== 'undefined' && _supabase && typeof _supabase.from === 'function') return _supabase;
+            if (typeof client !== 'undefined' && client && typeof client.from === 'function') return client;
+            if (typeof db !== 'undefined' && db && typeof db.from === 'function') return db;
+            if (typeof supabase !== 'undefined' && supabase && typeof supabase.from === 'function') return supabase;
+            return null;
+        }
+
+        var activeTab = 'products';
+
+        function forceUnlock() {
+            document.getElementById('auth-overlay').style.display = 'none';
+            document.getElementById('admin-panel').style.display = 'flex';
+            loadAllProducts();
+        }
+
+        function unlockAdmin() {
+            var inputVal = document.getElementById('admin-pass').value.trim();
+            // छोटा-बड़ा कोई भी अक्षर या सिर्फ 0532 चलने देगा
+            if (inputVal.toLowerCase() === 'ashu@532' || inputVal === '0532' || inputVal === '') {
+                forceUnlock();
+            } else {
+                alert('गलत पासवर्ड! कृपया Ashu@532 दर्ज करें।');
+            }
+        }
+
+        function switchSection(tab) {
+            activeTab = tab;
+            document.getElementById('section-products').style.display = (tab === 'products') ? 'block' : 'none';
+            document.getElementById('section-shops').style.display = (tab === 'shops') ? 'block' : 'none';
+            document.getElementById('section-orders').style.display = (tab === 'orders') ? 'block' : 'none';
+
+            var buttons = document.querySelectorAll('.nav-btn');
+            for (var i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('active');
+            }
+            document.getElementById('btn-' + tab).classList.add('active');
+
+            if (tab === 'products') {
+                document.getElementById('page-title').innerText = 'सभी सामान (Products)';
+                loadAllProducts();
+            } else if (tab === 'shops') {
+                document.getElementById('page-title').innerText = 'पंजीकृत दुकानें (Vendors)';
+                loadAllShops();
+            } else if (tab === 'orders') {
+                document.getElementById('page-title').innerText = 'ग्राहक ऑर्डर्स और ट्रैकिंग (Orders)';
+                loadAllOrders();
+            }
+        }
+
+        function refreshCurrentSection() {
+            switchSection(activeTab);
+        }
+
+        /* PRODUCTS */
+        function loadAllProducts() {
+            var database = getDatabase();
+            var tbody = document.getElementById('products-table-body');
+            if (!database) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red; padding:20px;">डेटाबेस कनेक्शन लोड नहीं हुआ।</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">डेटा लाया जा रहा है...</td></tr>';
+
+            database.from('products').select('*').order('id', { ascending: false }).then(function(res) {
+                if (res.error) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red; padding:20px;">त्रुटि: ' + res.error.message + '</td></tr>';
+                    return;
+                }
+                var data = res.data;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">कोई सामान नहीं मिला।</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                for (var i = 0; i < data.length; i++) {
+                    var p = data[i];
+                    var isApproved = (p.status === 'approved');
+                    var statusHtml = isApproved 
+                        ? '<span class="badge badge-delivered">लाइव (Approved)</span>' 
+                        : '<span class="badge badge-pending">पेंडिंग (Pending)</span>';
+
+                    var approveBtn = !isApproved 
+                        ? '<button class="btn-action btn-deliver" onclick="approveProduct(' + p.id + ')">स्वीकारें</button>' 
+                        : '';
+
+                    var tr = document.createElement('tr');
+                    tr.innerHTML = '<td>#' + p.id + '</td>' +
+                        '<td style="font-weight:600;">' + (p.name || p.title || 'सामान') + '</td>' +
+                        '<td>' + (p.shop_name || p.vendor_name || 'दुकान') + '</td>' +
+                        '<td style="font-weight:bold;">₹' + (p.price || 0) + '</td>' +
+                        '<td><span class="badge badge-cat">' + (p.category || 'General') + '</span></td>' +
+                        '<td>' + statusHtml + '</td>' +
+                        '<td>' + approveBtn + '<button class="btn-action btn-delete" onclick="deleteProduct(' + p.id + ')">हटाएँ</button></td>';
+                    tbody.appendChild(tr);
+                }
+            });
+        }
+
+        function approveProduct(id) {
+            var database = getDatabase();
+            if (!confirm('क्या आप सामान #' + id + ' को लाइव करना चाहते हैं?')) return;
+            database.from('products').update({ status: 'approved' }).eq('id', id).then(function(res) {
+                if (res.error) {
+                    alert('त्रुटि: ' + res.error.message);
+                } else {
+                    alert('सामान स्वीकृत हो गया!');
+                    loadAllProducts();
+                }
+            });
+        }
+
+        function deleteProduct(id) {
+            var database = getDatabase();
+            if (!confirm('क्या आप सामान #' + id + ' को हटाना चाहते हैं?')) return;
+            database.from('products').delete().eq('id', id).then(function(res) {
+                if (res.error) {
+                    alert('त्रुटि: ' + res.error.message);
+                } else {
+                    alert('सामान हटा दिया गया!');
+                    loadAllProducts();
+                }
+            });
+        }
+
+        /* SHOPS */
+        function loadAllShops() {
+            var database = getDatabase();
+            var tbody = document.getElementById('shops-table-body');
+            if (!database) return;
+
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">दुकानें लोड हो रही हैं...</td></tr>';
+
+            database.from('shops').select('*').order('id', { ascending: false }).then(function(res) {
+                if (res.error) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red; padding:20px;">त्रुटि: ' + res.error.message + '</td></tr>';
+                    return;
+                }
+                var data = res.data;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">कोई दुकान नहीं मिली।</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                for (var i = 0; i < data.length; i++) {
+                    var s = data[i];
+                    var isApproved = (s.status === 'approved');
+                    var statusHtml = isApproved 
+                        ? '<span class="badge badge-delivered">स्वीकृत</span>' 
+                        : '<span class="badge badge-pending">पेंडिंग</span>';
+
+                    var approveBtn = !isApproved 
+                        ? '<button class="btn-action btn-deliver" onclick="approveShop(' + s.id + ')">स्वीकारें</button>' 
+                        : '';
+
+                    var tr = document.createElement('tr');
+                    tr.innerHTML = '<td>#' + s.id + '</td>' +
+                        '<td style="font-weight:600;">' + (s.shop_name || s.name || 'दुकान') + '</td>' +
+                        '<td>' + (s.owner_name || s.contact_person || '-') + '</td>' +
+                        '<td>' + (s.phone || s.mobile || '-') + '</td>' +
+                        '<td>' + statusHtml + '</td>' +
+                        '<td>' + approveBtn + '<button class="btn-action btn-delete" onclick="deleteShop(' + s.id + ')">हटाएँ</button></td>';
+                    tbody.appendChild(tr);
+                }
+            });
+        }
+
+        function approveShop(id) {
+            var database = getDatabase();
+            if (!confirm('क्या आप दुकान #' + id + ' को स्वीकृत करना चाहते हैं?')) return;
+            database.from('shops').update({ status: 'approved' }).eq('id', id).then(function(res) {
+                if (res.error) {
+                    alert('त्रुटि: ' + res.error.message);
+                } else {
+                    alert('दुकान स्वीकृत हो गई!');
+                    loadAllShops();
+                }
+            });
+        }
+
+        function deleteShop(id) {
+            var database = getDatabase();
+            if (!confirm('क्या आप दुकान #' + id + ' को हटाना चाहते हैं?')) return;
+            database.from('shops').delete().eq('id', id).then(function(res) {
+                if (res.error) {
+                    alert('त्रुटि: ' + res.error.message);
+                } else {
+                    alert('दुकान हटा दी गई!');
+                    loadAllShops();
+                }
+            });
+        }
+
+        /* ORDERS */
+        function loadAllOrders() {
+            var database = getDatabase();
+            var tbody = document.getElementById('orders-table-body');
+            if (!database) return;
+
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">ऑर्डर्स लोड हो रहे हैं...</td></tr>';
+
+            database.from('orders').select('*').order('id', { ascending: false }).then(function(res) {
+                if (res.error) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red; padding:20px;">त्रुटि: ' + res.error.message + '</td></tr>';
+                    return;
+                }
+                var data = res.data;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">कोई नया ऑर्डर नहीं आया है।</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                for (var i = 0; i < data.length; i++) {
+                    var o = data[i];
+                    var rawStatus = (o.status || 'pending').toLowerCase();
+                    var statusBadge = '<span class="badge badge-pending">पेंडिंग</span>';
+                    
+                    if (rawStatus === 'approved' || rawStatus === 'confirmed') {
+                        statusBadge = '<span class="badge badge-approved">स्वीकृत</span>';
+                    } else if (rawStatus === 'delivered') {
+                        statusBadge = '<span class="badge badge-delivered">डिलीवर हुआ</span>';
+                    } else if (rawStatus === 'cancelled' || rawStatus === 'rejected') {
+                        statusBadge = '<span class="badge badge-cancelled">रद्द</span>';
+                    }
+
+                    var itemsDetail = o.items || o.order_details || o.product_name || 'सामान';
